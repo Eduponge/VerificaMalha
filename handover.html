@@ -48,25 +48,33 @@
     <p>Após os prefixos, os parágrafos iniciados por número são ordenados numericamente. Os demais aparecem ao final, na ordem original.</p>
     <textarea id="outputText" rows="12" readonly></textarea>
     <button type="button" id="copy" disabled>Copiar resultado</button>
+    <button type="button" id="clear">Apagar registros</button>
     <p id="status" role="status" aria-live="polite"></p>
 </div>
 
 <script>
 function organizeHandover(prefixText, inputText) {
-    const prefixes = prefixText.split(/\r?\n/).map(prefix => prefix.trim().toLocaleUpperCase()).filter(Boolean);
+    const prefixes = prefixText.split(/\r?\n/).map(prefix => prefix.trim()).filter(Boolean);
     const paragraphs = inputText.replace(/\r\n?/g, '\n').split(/\n[^\S\n]*\n+/)
         .map(paragraph => paragraph.trim()).filter(Boolean);
 
     function classify(paragraph, index) {
         const start = paragraph.toLocaleUpperCase();
-        const prefixIndex = prefixes.findIndex(prefix => start.startsWith(prefix));
+        const prefixIndex = prefixes.findIndex(prefix => start.startsWith(prefix.toLocaleUpperCase()));
         if (prefixIndex !== -1) return { paragraph, index, group: 0, prefixIndex };
         const number = paragraph.match(/^\d+/);
         if (number) return { paragraph, index, group: 1, number: number[0].replace(/^0+/, '') || '0' };
         return { paragraph, index, group: 2 };
     }
 
-    return paragraphs.map(classify).sort((a, b) => {
+    const classified = paragraphs.map(classify);
+    prefixes.forEach((prefix, prefixIndex) => {
+        if (!classified.some(item => item.group === 0 && item.prefixIndex === prefixIndex)) {
+            classified.push({ paragraph: `${prefix} - Sem relatos`, index: paragraphs.length, group: 0, prefixIndex });
+        }
+    });
+
+    return classified.sort((a, b) => {
         if (a.group !== b.group) return a.group - b.group;
         if (a.group === 0 && a.prefixIndex !== b.prefixIndex) return a.prefixIndex - b.prefixIndex;
         if (a.group === 1) {
@@ -83,17 +91,66 @@ const inputText = document.getElementById('inputText');
 const outputText = document.getElementById('outputText');
 const copyButton = document.getElementById('copy');
 const status = document.getElementById('status');
+const storageKey = 'handoverV1';
+
+function saveHandover() {
+    try {
+        localStorage.setItem(storageKey, JSON.stringify({
+            prefixes: prefixes.value,
+            inputText: inputText.value,
+            outputText: outputText.value,
+            copyDisabled: copyButton.disabled
+        }));
+    } catch (error) {
+        status.textContent = 'Não foi possível salvar os registros neste navegador.';
+    }
+}
+
+try {
+    const saved = localStorage.getItem(storageKey);
+    if (saved) {
+        const data = JSON.parse(saved);
+        if (typeof data.prefixes !== 'string' || typeof data.inputText !== 'string' ||
+            typeof data.outputText !== 'string' || typeof data.copyDisabled !== 'boolean') {
+            throw new Error('Registros inválidos');
+        }
+        prefixes.value = data.prefixes;
+        inputText.value = data.inputText;
+        outputText.value = data.outputText;
+        copyButton.disabled = data.copyDisabled;
+        if (outputText.value && copyButton.disabled) status.textContent = 'Organize novamente para atualizar o resultado.';
+    }
+} catch (error) {
+    status.textContent = 'Não foi possível carregar os registros salvos neste navegador.';
+}
 
 document.getElementById('organize').addEventListener('click', () => {
     outputText.value = organizeHandover(prefixes.value, inputText.value);
     copyButton.disabled = !outputText.value;
-    status.textContent = outputText.value ? 'Parágrafos organizados.' : 'Informe o texto do handover.';
+    status.textContent = outputText.value ? 'Parágrafos organizados.' : 'Informe os prefixos ou o texto do handover.';
+    saveHandover();
 });
 
 [prefixes, inputText].forEach(field => field.addEventListener('input', () => {
     copyButton.disabled = true;
     status.textContent = 'Organize novamente para atualizar o resultado.';
+    saveHandover();
 }));
+
+document.getElementById('clear').addEventListener('click', () => {
+    if (!window.confirm('Apagar todos os registros do handover?')) return;
+    try {
+        localStorage.removeItem(storageKey);
+    } catch (error) {
+        status.textContent = 'Não foi possível apagar os registros salvos neste navegador.';
+        return;
+    }
+    prefixes.value = '';
+    inputText.value = '';
+    outputText.value = '';
+    copyButton.disabled = true;
+    status.textContent = 'Registros apagados.';
+});
 
 copyButton.addEventListener('click', async () => {
     try {
