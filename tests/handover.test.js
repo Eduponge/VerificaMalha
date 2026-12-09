@@ -5,9 +5,9 @@ const vm = require('node:vm');
 
 function createPage(options = {}) {
     const elements = {};
-    for (const id of ['prefixes', 'inputText', 'outputText', 'organize', 'copy', 'status']) {
+    for (const id of ['prefixes', 'inputText', 'outputText', 'organize', 'copy', 'clear', 'status']) {
         elements[id] = {
-            value: '', textContent: '', disabled: false, handlers: {},
+            value: '', textContent: '', disabled: id === 'copy', handlers: {},
             addEventListener(event, handler) { this.handlers[event] = handler; },
             select() { this.selected = true; }
         };
@@ -18,11 +18,21 @@ function createPage(options = {}) {
             execCommand: options.execCommand || (() => true)
         },
         navigator: options.navigator || {},
-        window: { isSecureContext: !!options.secure }
+        window: { isSecureContext: !!options.secure, confirm: options.confirm || (() => true) },
+        localStorage: options.localStorage || createStorage()
     };
     const html = fs.readFileSync('handover.html', 'utf8');
     vm.runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], context);
     return { elements, organize: context.organizeHandover };
+}
+
+function createStorage() {
+    const data = new Map();
+    return {
+        getItem(key) { return data.get(key) ?? null; },
+        setItem(key, value) { data.set(key, value); },
+        removeItem(key) { data.delete(key); }
+    };
 }
 
 test('agrupa por prefixos, ordena números e mantém os demais', () => {
@@ -42,9 +52,16 @@ test('agrupa por prefixos, ordena números e mantém os demais', () => {
 test('usa o primeiro prefixo correspondente e ignora linhas vazias', () => {
     const { organize } = createPage();
     assert.equal(organize('AB\n\nABC', 'ABC texto\n\nAB outro\n\n  \n\nSem prefixo'),
-        'ABC texto\n\nAB outro\n\nSem prefixo');
+        'ABC texto\n\nAB outro\n\nABC - Sem relatos\n\nSem prefixo');
     assert.equal(organize('', '  \n\n '), '');
     assert.equal(organize('', '12 doze\n\n3 três\n\nSem'), '3 três\n\n12 doze\n\nSem');
+});
+
+test('inclui prefixos sem relatos na ordem original, inclusive sem texto', () => {
+    const { organize } = createPage();
+    assert.equal(organize('Abc\nDEF\nGHI', 'def relato\n\n3 voo\n\nOutro'),
+        'Abc - Sem relatos\n\ndef relato\n\nGHI - Sem relatos\n\n3 voo\n\nOutro');
+    assert.equal(organize('ABC\nDEF', ''), 'ABC - Sem relatos\n\nDEF - Sem relatos');
 });
 
 test('organiza pela interface e invalida resultado ao editar', () => {
@@ -57,6 +74,62 @@ test('organiza pela interface e invalida resultado ao editar', () => {
     elements.inputText.handlers.input();
     assert.equal(elements.copy.disabled, true);
     assert.match(elements.status.textContent, /Organize novamente/);
+});
+
+test('mantém campos e resultado ao reabrir, inclusive resultado desatualizado', () => {
+    const localStorage = createStorage();
+    const first = createPage({ localStorage }).elements;
+    first.prefixes.value = 'ABC\nDEF';
+    first.prefixes.handlers.input();
+    first.inputText.value = 'ABC relato';
+    first.inputText.handlers.input();
+    first.organize.handlers.click();
+    let restored = createPage({ localStorage }).elements;
+    assert.equal(restored.prefixes.value, 'ABC\nDEF');
+    assert.equal(restored.inputText.value, 'ABC relato');
+    assert.equal(restored.outputText.value, 'ABC relato\n\nDEF - Sem relatos');
+    assert.equal(restored.copy.disabled, false);
+
+    restored.inputText.value = 'ABC alterado';
+    restored.inputText.handlers.input();
+    restored = createPage({ localStorage }).elements;
+    assert.equal(restored.inputText.value, 'ABC alterado');
+    assert.equal(restored.outputText.value, 'ABC relato\n\nDEF - Sem relatos');
+    assert.equal(restored.copy.disabled, true);
+    assert.match(restored.status.textContent, /Organize novamente/);
+});
+
+test('apaga os registros somente após confirmação', () => {
+    const localStorage = createStorage();
+    const first = createPage({ localStorage, confirm: () => false }).elements;
+    first.prefixes.value = 'ABC';
+    first.prefixes.handlers.input();
+    first.organize.handlers.click();
+    first.clear.handlers.click();
+    assert.equal(createPage({ localStorage }).elements.outputText.value, 'ABC - Sem relatos');
+
+    const page = createPage({ localStorage }).elements;
+    page.clear.handlers.click();
+    assert.equal(page.prefixes.value, '');
+    assert.equal(page.inputText.value, '');
+    assert.equal(page.outputText.value, '');
+    assert.equal(page.copy.disabled, true);
+    assert.equal(createPage({ localStorage }).elements.prefixes.value, '');
+});
+
+test('informa falhas de persistência e não apaga campos se não conseguir excluir', () => {
+    const localStorage = {
+        getItem() { return null; },
+        setItem() { throw new Error('indisponível'); },
+        removeItem() { throw new Error('indisponível'); }
+    };
+    const { elements } = createPage({ localStorage });
+    elements.inputText.value = 'Relato';
+    elements.inputText.handlers.input();
+    assert.match(elements.status.textContent, /Não foi possível salvar/);
+    elements.clear.handlers.click();
+    assert.equal(elements.inputText.value, 'Relato');
+    assert.match(elements.status.textContent, /Não foi possível apagar/);
 });
 
 test('informa falha de cópia e permite copiar manualmente', async () => {
