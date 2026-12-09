@@ -11,6 +11,7 @@ Aplicação local (HTML/JS/CSS) para:
 - `index.html`: upload do DayRep, parsing, filtro por data, mapa das etapas e timeline por matrícula.
 - `restricoes.html`: cadastro/edição/exclusão de restrições.
 - `analise.html`: cruzamento DayRep x restrições e lista de eventos.
+- `handover.html`: organização de parágrafos por prefixos e números.
 
 ## Como usar
 
@@ -18,6 +19,10 @@ Aplicação local (HTML/JS/CSS) para:
 2. Verifique a timeline (ordem cronológica por matrícula), incluindo voo anterior e sucessor por etapa.
 3. Abra `restricoes.html` e cadastre as regras desejadas.
 4. Abra `analise.html` para visualizar os eventos detectados.
+
+### Handover
+
+Abra `handover.html` pelo menu, informe um prefixo por linha na ordem desejada e cole o texto com os parágrafos separados por linhas em branco. Ao organizar, os parágrafos são agrupados pelos prefixos (sem distinção entre maiúsculas e minúsculas), seguidos dos que começam por números em ordem numérica e, por fim, dos demais na ordem original. Se vários prefixos corresponderem ao início de um parágrafo, prevalece o primeiro da lista. O resultado pode ser copiado pelo botão correspondente.
 
 ## Persistência local
 
