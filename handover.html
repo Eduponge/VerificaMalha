@@ -40,7 +40,7 @@
     <textarea id="prefixes" rows="5" placeholder="ABC&#10;DEF"></textarea>
 
     <label for="inputText">Texto do handover</label>
-    <p>Separe os parágrafos com uma linha em branco. Parágrafos podem conter várias linhas.</p>
+    <p>Separe os parágrafos com uma linha em branco. Uma linha iniciada por um prefixo também começa um novo relato; as demais linhas continuam no mesmo parágrafo.</p>
     <textarea id="inputText" rows="12" placeholder="Cole ou escreva os parágrafos aqui."></textarea>
     <button type="button" id="organize">Organizar parágrafos</button>
 
@@ -55,8 +55,21 @@
 <script>
 function organizeHandover(prefixText, inputText) {
     const prefixes = prefixText.split(/\r?\n/).map(prefix => prefix.trim()).filter(Boolean);
-    const paragraphs = inputText.replace(/\r\n?/g, '\n').split(/\n[^\S\n]*\n+/)
-        .map(paragraph => paragraph.trim()).filter(Boolean);
+    const paragraphs = [];
+    for (const block of inputText.replace(/\r\n?/g, '\n').split(/\n[^\S\n]*\n+/)) {
+        let lines = [];
+        for (const line of block.split('\n')) {
+            const start = line.trimStart().toLocaleUpperCase();
+            if (lines.length && prefixes.some(prefix => start.startsWith(prefix.toLocaleUpperCase()))) {
+                const paragraph = lines.join('\n').trim();
+                if (paragraph) paragraphs.push(paragraph);
+                lines = [];
+            }
+            lines.push(line);
+        }
+        const paragraph = lines.join('\n').trim();
+        if (paragraph) paragraphs.push(paragraph);
+    }
 
     function classify(paragraph, index) {
         const start = paragraph.toLocaleUpperCase();
