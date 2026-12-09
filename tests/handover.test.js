@@ -64,6 +64,16 @@ test('inclui prefixos sem relatos na ordem original, inclusive sem texto', () =>
     assert.equal(organize('ABC\nDEF', ''), 'ABC - Sem relatos\n\nDEF - Sem relatos');
 });
 
+test('separa relatos consecutivos por prefixo e preserva linhas de continuação', () => {
+    const { organize } = createPage();
+    assert.equal(organize('ECV\nJCV\nVCA\nVCL',
+        'JCV 121234\nVCL/1114 ALTER\nECV ROTA'),
+        'ECV ROTA\n\nJCV 121234\n\nVCA - Sem relatos\n\nVCL/1114 ALTER');
+    assert.equal(organize('AB\nABC\nDEF',
+        'Outro início\r\ncontinuação\r\n  abc primeiro\r\nmais detalhes\r\nAB segundo\r\ndef relato'),
+        'abc primeiro\nmais detalhes\n\nAB segundo\n\nABC - Sem relatos\n\ndef relato\n\nOutro início\ncontinuação');
+});
+
 test('organiza pela interface e invalida resultado ao editar', () => {
     const { elements } = createPage();
     elements.prefixes.value = 'B\nA';

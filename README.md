@@ -22,7 +22,7 @@ Aplicação local (HTML/JS/CSS) para:
 
 ### Handover
 
-Abra `handover.html` pelo menu, informe um prefixo por linha na ordem desejada e cole o texto com os parágrafos separados por linhas em branco. Ao organizar, os parágrafos são agrupados pelos prefixos (sem distinção entre maiúsculas e minúsculas), seguidos dos que começam por números em ordem numérica e, por fim, dos demais na ordem original. Prefixos sem parágrafos aparecem com “Sem relatos”. Se vários prefixos corresponderem ao início de um parágrafo, prevalece o primeiro da lista. O resultado pode ser copiado pelo botão correspondente. Os campos e o resultado permanecem salvos no navegador até usar **Apagar registros**; após editar os campos, organize novamente para atualizar o resultado.
+Abra `handover.html` pelo menu, informe um prefixo por linha na ordem desejada e cole o texto com os parágrafos separados por linhas em branco. Uma linha iniciada por um prefixo também começa um novo relato, mesmo sem linha em branco; as demais linhas continuam no mesmo parágrafo. Ao organizar, os parágrafos são agrupados pelos prefixos (sem distinção entre maiúsculas e minúsculas), seguidos dos que começam por números em ordem numérica e, por fim, dos demais na ordem original. Prefixos sem parágrafos aparecem com “Sem relatos”. Se vários prefixos corresponderem ao início de um parágrafo, prevalece o primeiro da lista. O resultado pode ser copiado pelo botão correspondente. Os campos e o resultado permanecem salvos no navegador até usar **Apagar registros**; após editar os campos, organize novamente para atualizar o resultado.
 
 ## Persistência local
 
