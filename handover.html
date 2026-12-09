@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Handover</title>
+    <style>
+        body { font-family: Calibri, sans-serif; margin: 20px; background-color: #f4f6f9; }
+        h2 { color: #3498DB; border-bottom: 2px solid #3498DB; padding-bottom: 5px; }
+        .nav { margin-bottom: 20px; background: #fff; padding: 10px; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .nav a { margin-right: 15px; text-decoration: none; color: #2c3e50; font-weight: bold; }
+        .nav a:hover { color: #3498DB; }
+        .container { background: #fff; padding: 20px; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        label { display: block; font-weight: bold; color: #2c3e50; margin-top: 16px; }
+        p { color: #555; font-size: 14px; }
+        textarea { box-sizing: border-box; width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 3px; font: 14px Calibri, sans-serif; resize: vertical; }
+        button { background: #3498DB; color: #fff; border: 0; padding: 8px 14px; margin: 12px 8px 0 0; border-radius: 3px; cursor: pointer; font: bold 14px Calibri, sans-serif; }
+        button:hover { background: #2980b9; }
+        button:disabled { background: #999; cursor: default; }
+        #status { min-height: 1.2em; }
+    </style>
+</head>
+<body>
+<div class="nav">
+    <a href="index.html">⏱ Timeline da Malha</a>
+    <a href="restricoes.html">⚠️ Cadastro de Restrições</a>
+    <a href="analise.html">🔍 Análise</a>
+    <a href="lembretes.html">🔔 Eventos e Lembretes</a>
+    <a href="meteo.html">☁️ Configuração Meteo</a>
+    <a href="paises.html">🌍 Países das Bases</a>
+    <a href="platoout.html">✈️ PlaToOut</a>
+    <a href="progvoos.html">📋 Prog. Voos</a>
+    <a href="handover.html">📝 Handover</a>
+</div>
+
+<div class="container">
+    <h2>📝 Handover</h2>
+    <label for="prefixes">Prefixos na ordem desejada</label>
+    <p>Digite um prefixo por linha. A comparação não diferencia maiúsculas de minúsculas; se mais de um prefixo corresponder, vale o primeiro da lista.</p>
+    <textarea id="prefixes" rows="5" placeholder="ABC&#10;DEF"></textarea>
+
+    <label for="inputText">Texto do handover</label>
+    <p>Separe os parágrafos com uma linha em branco. Parágrafos podem conter várias linhas.</p>
+    <textarea id="inputText" rows="12" placeholder="Cole ou escreva os parágrafos aqui."></textarea>
+    <button type="button" id="organize">Organizar parágrafos</button>
+
+    <label for="outputText">Resultado</label>
+    <p>Após os prefixos, os parágrafos iniciados por número são ordenados numericamente. Os demais aparecem ao final, na ordem original.</p>
+    <textarea id="outputText" rows="12" readonly></textarea>
+    <button type="button" id="copy" disabled>Copiar resultado</button>
+    <p id="status" role="status" aria-live="polite"></p>
+</div>
+
+<script>
+function organizeHandover(prefixText, inputText) {
+    const prefixes = prefixText.split(/\r?\n/).map(prefix => prefix.trim().toLocaleUpperCase()).filter(Boolean);
+    const paragraphs = inputText.replace(/\r\n?/g, '\n').split(/\n[^\S\n]*\n+/)
+        .map(paragraph => paragraph.trim()).filter(Boolean);
+
+    function classify(paragraph, index) {
+        const start = paragraph.toLocaleUpperCase();
+        const prefixIndex = prefixes.findIndex(prefix => start.startsWith(prefix));
+        if (prefixIndex !== -1) return { paragraph, index, group: 0, prefixIndex };
+        const number = paragraph.match(/^\d+/);
+        if (number) return { paragraph, index, group: 1, number: number[0].replace(/^0+/, '') || '0' };
+        return { paragraph, index, group: 2 };
+    }
+
+    return paragraphs.map(classify).sort((a, b) => {
+        if (a.group !== b.group) return a.group - b.group;
+        if (a.group === 0 && a.prefixIndex !== b.prefixIndex) return a.prefixIndex - b.prefixIndex;
+        if (a.group === 1) {
+            const lengthDifference = a.number.length - b.number.length;
+            if (lengthDifference) return lengthDifference;
+            if (a.number !== b.number) return a.number < b.number ? -1 : 1;
+        }
+        return a.index - b.index;
+    }).map(item => item.paragraph).join('\n\n');
+}
+
+const prefixes = document.getElementById('prefixes');
+const inputText = document.getElementById('inputText');
+const outputText = document.getElementById('outputText');
+const copyButton = document.getElementById('copy');
+const status = document.getElementById('status');
+
+document.getElementById('organize').addEventListener('click', () => {
+    outputText.value = organizeHandover(prefixes.value, inputText.value);
+    copyButton.disabled = !outputText.value;
+    status.textContent = outputText.value ? 'Parágrafos organizados.' : 'Informe o texto do handover.';
+});
+
+[prefixes, inputText].forEach(field => field.addEventListener('input', () => {
+    copyButton.disabled = true;
+    status.textContent = 'Organize novamente para atualizar o resultado.';
+}));
+
+copyButton.addEventListener('click', async () => {
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(outputText.value);
+        } else {
+            outputText.select();
+            if (!document.execCommand('copy')) throw new Error('Cópia indisponível');
+        }
+        status.textContent = 'Resultado copiado.';
+    } catch (error) {
+        status.textContent = 'Não foi possível copiar. Selecione e copie o resultado manualmente.';
+    }
+});
+</script>
+</body>
+</html>
