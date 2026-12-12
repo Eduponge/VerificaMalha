@@ -12,8 +12,11 @@
         .nav a:hover { color: #3498DB; }
         .container { background: #fff; padding: 20px; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
         label { display: block; font-weight: bold; color: #2c3e50; margin-top: 16px; }
+        details { margin-top: 16px; }
+        summary { font-weight: bold; color: #2c3e50; cursor: pointer; }
         p { color: #555; font-size: 14px; }
         textarea { box-sizing: border-box; width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 3px; font: 14px Calibri, sans-serif; resize: vertical; }
+        #outputText { min-height: 12em; overflow-y: hidden; resize: none; }
         button { background: #3498DB; color: #fff; border: 0; padding: 8px 14px; margin: 12px 8px 0 0; border-radius: 3px; cursor: pointer; font: bold 14px Calibri, sans-serif; }
         button:hover { background: #2980b9; }
         button:disabled { background: #999; cursor: default; }
@@ -35,13 +38,17 @@
 
 <div class="container">
     <h2>📝 Handover</h2>
-    <label for="prefixes">Prefixos na ordem desejada</label>
-    <p>Digite um prefixo por linha. A comparação não diferencia maiúsculas de minúsculas; se mais de um prefixo corresponder, vale o primeiro da lista.</p>
-    <textarea id="prefixes" rows="5" placeholder="ABC&#10;DEF"></textarea>
+    <details open>
+        <summary id="prefixesTitle">Prefixos na ordem desejada</summary>
+        <p>Digite um prefixo por linha. A comparação não diferencia maiúsculas de minúsculas; se mais de um prefixo corresponder, vale o primeiro da lista.</p>
+        <textarea id="prefixes" aria-labelledby="prefixesTitle" rows="5" placeholder="ABC&#10;DEF"></textarea>
+    </details>
 
-    <label for="inputText">Texto do handover</label>
-    <p>Separe os parágrafos com uma linha em branco. Uma linha iniciada por um prefixo também começa um novo relato; as demais linhas continuam no mesmo parágrafo.</p>
-    <textarea id="inputText" rows="12" placeholder="Cole ou escreva os parágrafos aqui."></textarea>
+    <details open>
+        <summary id="inputTitle">Texto do handover</summary>
+        <p>Separe os parágrafos com uma linha em branco. Uma linha iniciada por um prefixo também começa um novo relato; as demais linhas continuam no mesmo parágrafo.</p>
+        <textarea id="inputText" aria-labelledby="inputTitle" rows="12" placeholder="Cole ou escreva os parágrafos aqui."></textarea>
+    </details>
     <button type="button" id="organize">Organizar parágrafos</button>
 
     <label for="outputText">Resultado</label>
@@ -106,6 +113,11 @@ const copyButton = document.getElementById('copy');
 const status = document.getElementById('status');
 const storageKey = 'handoverV1';
 
+function resizeOutput() {
+    outputText.style.height = 'auto';
+    outputText.style.height = `${outputText.scrollHeight + outputText.offsetHeight - outputText.clientHeight}px`;
+}
+
 function saveHandover() {
     try {
         localStorage.setItem(storageKey, JSON.stringify({
@@ -136,9 +148,12 @@ try {
 } catch (error) {
     status.textContent = 'Não foi possível carregar os registros salvos neste navegador.';
 }
+resizeOutput();
+window.addEventListener('resize', resizeOutput);
 
 document.getElementById('organize').addEventListener('click', () => {
     outputText.value = organizeHandover(prefixes.value, inputText.value);
+    resizeOutput();
     copyButton.disabled = !outputText.value;
     status.textContent = outputText.value ? 'Parágrafos organizados.' : 'Informe os prefixos ou o texto do handover.';
     saveHandover();
@@ -161,6 +176,7 @@ document.getElementById('clear').addEventListener('click', () => {
     prefixes.value = '';
     inputText.value = '';
     outputText.value = '';
+    resizeOutput();
     copyButton.disabled = true;
     status.textContent = 'Registros apagados.';
 });
