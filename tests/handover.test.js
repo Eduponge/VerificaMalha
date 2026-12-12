@@ -7,7 +7,8 @@ function createPage(options = {}) {
     const elements = {};
     for (const id of ['prefixes', 'inputText', 'outputText', 'organize', 'copy', 'clear', 'status']) {
         elements[id] = {
-            value: '', textContent: '', disabled: id === 'copy', handlers: {},
+            value: '', textContent: '', disabled: id === 'copy', handlers: {}, style: {},
+            scrollHeight: 200, offsetHeight: 202, clientHeight: 200,
             addEventListener(event, handler) { this.handlers[event] = handler; },
             select() { this.selected = true; }
         };
@@ -18,12 +19,15 @@ function createPage(options = {}) {
             execCommand: options.execCommand || (() => true)
         },
         navigator: options.navigator || {},
-        window: { isSecureContext: !!options.secure, confirm: options.confirm || (() => true) },
+        window: {
+            isSecureContext: !!options.secure, confirm: options.confirm || (() => true),
+            handlers: {}, addEventListener(event, handler) { this.handlers[event] = handler; }
+        },
         localStorage: options.localStorage || createStorage()
     };
     const html = fs.readFileSync('handover.html', 'utf8');
     vm.runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], context);
-    return { elements, organize: context.organizeHandover };
+    return { elements, window: context.window, organize: context.organizeHandover };
 }
 
 function createStorage() {
@@ -84,6 +88,21 @@ test('organiza pela interface e invalida resultado ao editar', () => {
     elements.inputText.handlers.input();
     assert.equal(elements.copy.disabled, true);
     assert.match(elements.status.textContent, /Organize novamente/);
+});
+
+test('ajusta a altura do resultado ao organizar, redimensionar e apagar', () => {
+    const { elements, window } = createPage();
+    assert.equal(elements.outputText.style.height, '202px');
+    elements.outputText.scrollHeight = 1200;
+    elements.inputText.value = 'Relato';
+    elements.organize.handlers.click();
+    assert.equal(elements.outputText.style.height, '1202px');
+    elements.outputText.scrollHeight = 1500;
+    window.handlers.resize();
+    assert.equal(elements.outputText.style.height, '1502px');
+    elements.outputText.scrollHeight = 200;
+    elements.clear.handlers.click();
+    assert.equal(elements.outputText.style.height, '202px');
 });
 
 test('mantém campos e resultado ao reabrir, inclusive resultado desatualizado', () => {
